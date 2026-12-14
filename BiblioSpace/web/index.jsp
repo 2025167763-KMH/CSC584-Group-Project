@@ -18,7 +18,7 @@ and open the template in the editor.
                 Meet, Discuss, and Succeed.
             </p>
             <!-- Call to Action Link to the Booking Page -->
-            <a href="${pageContext.request.contextPath}/booking.jsp" class="btn btn-primary btn-lg" style="background-color: #ff5a5f; border-color: #ff5a5f; padding: 12px 35px; border-radius: 50px; font-weight: 600; text-transform: uppercase; font-size: 1.1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
+            <a href="${pageContext.request.contextPath}/mybooking.jsp" class="btn btn-primary btn-lg" style="background-color: #ff5a5f; border-color: #ff5a5f; padding: 12px 35px; border-radius: 50px; font-weight: 600; text-transform: uppercase; font-size: 1.1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
                 <i class="fa fa-calendar-check-o mr-2"></i> Reserve a Room Now
             </a>
         </div>

@@ -1,5 +1,37 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 
+<%
+    response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    response.setHeader("Pragma", "no-cache");
+    response.setDateHeader("Expires", 0);
+    
+    Integer loggedInStudentId = (Integer) session.getAttribute("studentId");
+    if (loggedInStudentId == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+        return;
+    }
+
+    String firstName = (String) session.getAttribute("studentFname");
+    String lastName = (String) session.getAttribute("studentLname");
+
+    String fullName = "";
+    if (firstName != null && !firstName.trim().isEmpty()) {
+        fullName += firstName.trim();
+    }
+    if (lastName != null && !lastName.trim().isEmpty()) {
+        fullName += (fullName.isEmpty() ? "" : " ") + lastName.trim();
+    }
+    if (fullName.isEmpty()) {
+        fullName = "Student #" + loggedInStudentId;
+    }
+%>
+<%
+    if (request.getAttribute("hasNextBooking") == null) {
+        request.getRequestDispatcher("/DashboardServlet").forward(request, response);
+        return;
+    }
+%>
+
 <jsp:include page="includes/header.jsp" />
 
 <style>
@@ -186,7 +218,7 @@
 
         <!-- Welcome banner -->
         <section class="dashboard-welcome">
-            <h1>Welcome, [Student Name]!</h1>
+            <h1>Welcome, <%= fullName %>!</h1>
             <p>Manage your discussion room bookings in one place.</p>
         </section>
 
@@ -196,27 +228,48 @@
 
             <h2 id="next-booking-heading">Your Next Booking</h2>
 
-            <div class="dashboard-booking-details">
+           
 
-                <!-- Sample status; replace with actual booking data later -->
-                <span class="dashboard-status">
-                    <i class="fa fa-circle" aria-hidden="true"></i>
-                    Live
-                </span>
+                
 
-                <h3>Room: Study Space A</h3>
+                <%
+                    Boolean hasNextBooking = (Boolean) request.getAttribute("hasNextBooking");
+                    String dashboardError = (String) request.getAttribute("dashboardError");
+                %>
 
-                <p>
-                    <i class="fa fa-calendar" aria-hidden="true"></i>
-                    October 26, 2026
-                </p>
+                <% if (dashboardError != null) { %>
+                    <div class="alert alert-danger" role="alert"><%= dashboardError %></div>
+                <% } %>
 
-                <p>
-                    <i class="fa fa-clock-o" aria-hidden="true"></i>
-                    10:00 AM - 12:00 PM
-                </p>
+                <% if (Boolean.TRUE.equals(hasNextBooking)) { %>
+                            <div class="dashboard-booking-details">
+                                <span class="dashboard-status">
+                                    <i class="fa fa-circle" aria-hidden="true"></i>
+                                    Upcoming (#<%= request.getAttribute("nextBookingId") %>)
+                                </span>
 
-            </div>
+                                <h3>Room: <%= request.getAttribute("nextRoomName") %> (<%= request.getAttribute("nextRoomType") %>)</h3>
+
+                                <p>
+                                    <i class="fa fa-calendar" aria-hidden="true"></i>
+                                    <%= request.getAttribute("nextBookDate") %>
+                                </p>
+
+                                <p>
+                                    <i class="fa fa-clock-o" aria-hidden="true"></i>
+                                    <%= request.getAttribute("nextBookTime") %>
+                                </p>
+                            </div>
+                        <% } else { %>
+                            <div class="dashboard-booking-details">
+                                <p class="mb-3">You don't have any upcoming discussion room bookings yet.</p>
+                                <a href="${pageContext.request.contextPath}/mybooking.jsp" class="btn btn-sm" style="background-color: #ff5a5f; color: #ffffff; border-radius: 6px; padding: 8px 16px; font-weight: 600;">
+                                    Book a Room Now
+                                </a>
+                            </div>
+                        <% } %>
+
+            
         </section>
 
         <!-- Quick actions -->

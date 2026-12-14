@@ -22,7 +22,17 @@
                 <h2 class="font-weight-bold" style="color: #333;">Welcome Back</h2>
                 <p class="text-muted">Enter your Student ID and password to access your portal.</p>
             </div>
-
+                <% if ("true".equals(request.getParameter("registered"))) { %>
+                    <div class="alert alert-success" role="alert">
+                        Registration successful! Please log in with your Student ID and password.
+                    </div>
+                <% } %>
+                <% String errorMessage = (String) request.getAttribute("errorMessage"); %>
+                    <% if (errorMessage != null) { %>
+                        <div class="alert alert-danger" role="alert">
+                            <%= errorMessage %>
+                        </div>
+                <% } %>
             <form action="LoginServlet" method="POST">
                 <div class="form-group mb-3">
                     <label for="studentId" style="font-weight: 600; color: #555;">Student ID</label>
