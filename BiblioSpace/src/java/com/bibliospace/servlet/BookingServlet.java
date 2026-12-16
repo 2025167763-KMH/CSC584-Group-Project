@@ -9,6 +9,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Types;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -18,6 +21,8 @@ import javax.servlet.http.HttpSession;
 
 @WebServlet("/BookingServlet")
 public class BookingServlet extends HttpServlet {
+
+    private static final int MAX_WEEKLY_QUOTA_HOURS = 6;
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -73,10 +78,56 @@ public class BookingServlet extends HttpServlet {
             return;
         }
 
+        String statusSql = "SELECT ROOMSTATUS FROM ROOMS_STATUS WHERE ROOMID = ? AND BOOKINGDATE = ?";
+        String quotaSql = "SELECT COUNT(*) AS WEEKLY_HOURS FROM BOOKINGS WHERE STUDENT_ID = ? AND BOOK_DATE BETWEEN ? AND ?";
         String conflictSql = "SELECT BOOKING_ID FROM BOOKINGS WHERE ROOM_ID = ? AND BOOK_DATE = ? AND BOOK_TIME = ?";
         String insertSql = "INSERT INTO BOOKINGS (STUDENT_ID, ROOM_ID, LIBRARIAN_ID, BOOK_TIME, BOOK_DATE) VALUES (?, ?, ?, ?, ?)";
 
         try (Connection conn = DBConnection.getConnection()) {
+
+            // 1. Check if the room is blocked for maintenance on the selected date
+            try (PreparedStatement statusStmt = conn.prepareStatement(statusSql)) {
+                statusStmt.setInt(1, roomId);
+                statusStmt.setDate(2, bookDate);
+
+                try (ResultSet rs = statusStmt.executeQuery()) {
+                    if (rs.next()) {
+                        String roomStatus = rs.getString("ROOMSTATUS");
+                        if (roomStatus != null && !roomStatus.equalsIgnoreCase("Available")) {
+                            request.setAttribute("errorMessage",
+                                    "Booking rejected: This room is currently marked as '" + roomStatus + "' on " + bookDate + ".");
+                            request.getRequestDispatcher("mybooking.jsp").forward(request, response);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // 2. Business Logic: Enforce 6 hours/week quota per student (Monday - Sunday)
+            LocalDate requestedLocalDate = bookDate.toLocalDate();
+            LocalDate startOfWeek = requestedLocalDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            LocalDate endOfWeek = requestedLocalDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+
+            try (PreparedStatement quotaStmt = conn.prepareStatement(quotaSql)) {
+                quotaStmt.setInt(1, studentId);
+                quotaStmt.setDate(2, Date.valueOf(startOfWeek));
+                quotaStmt.setDate(3, Date.valueOf(endOfWeek));
+
+                try (ResultSet rs = quotaStmt.executeQuery()) {
+                    if (rs.next()) {
+                        int currentWeeklyHours = rs.getInt("WEEKLY_HOURS");
+                        if (currentWeeklyHours + 1 > MAX_WEEKLY_QUOTA_HOURS) {
+                            request.setAttribute("errorMessage",
+                                    "Booking rejected: You have reached the maximum weekly quota of "
+                                    + MAX_WEEKLY_QUOTA_HOURS + " hours (" + startOfWeek + " to " + endOfWeek + ").");
+                            request.getRequestDispatcher("mybooking.jsp").forward(request, response);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // 3. Check for room time-slot conflicts
             try (PreparedStatement conflictStmt = conn.prepareStatement(conflictSql)) {
                 conflictStmt.setInt(1, roomId);
                 conflictStmt.setDate(2, bookDate);
@@ -91,6 +142,7 @@ public class BookingServlet extends HttpServlet {
                 }
             }
 
+            // 4. Insert the confirmed booking
             try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
                 insertStmt.setInt(1, studentId);
                 insertStmt.setInt(2, roomId);
