@@ -52,3 +52,7 @@ INSERT INTO APP.ROOMS (ROOM_NAME, ROOM_TYPE) VALUES
 ('Quiet Pod 2', 'Individual Study'),
 ('Multimedia Room 1', 'Collaborative Media Lab'),
 ('Seminar Room 1', 'Workshop & Defense Space');
+
+-- 5. Insert librarian as admin
+INSERT INTO APP.LIBRARIANS (LIBRARIAN_FNAME, LIBRARIAN_LNAME, PASSWORD)
+VALUES ('Admin', 'Librarian', 'admin123');

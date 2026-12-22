@@ -19,53 +19,80 @@ public class LoginServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-
         request.setCharacterEncoding("UTF-8");
 
-        String studentIdRaw = request.getParameter("studentId");
+        String userIdRaw = request.getParameter("studentId");
         String password = request.getParameter("password");
 
-        if (studentIdRaw == null || studentIdRaw.trim().isEmpty()
+        if (userIdRaw == null || userIdRaw.trim().isEmpty()
                 || password == null || password.isEmpty()) {
-            request.setAttribute("errorMessage", "Please enter both your Student ID and password.");
+            request.setAttribute("errorMessage", "Please enter both your ID and password.");
             request.getRequestDispatcher("login.jsp").forward(request, response);
             return;
         }
 
-        int studentId;
+        int userId;
         try {
-            studentId = Integer.parseInt(studentIdRaw.trim());
+            userId = Integer.parseInt(userIdRaw.trim());
         } catch (NumberFormatException e) {
-            request.setAttribute("errorMessage", "Invalid Student ID or password.");
+            request.setAttribute("errorMessage", "Invalid ID or password.");
             request.getRequestDispatcher("login.jsp").forward(request, response);
             return;
         }
 
-        String sql = "SELECT student_ID, student_Fname, student_Lname FROM Students WHERE student_ID = ? AND password = ?";
+        String librarianSql = "SELECT LIBRARIAN_ID, LIBRARIAN_FNAME, LIBRARIAN_LNAME "
+                + "FROM APP.LIBRARIANS WHERE LIBRARIAN_ID = ? AND PASSWORD = ?";
+        String studentSql = "SELECT STUDENT_ID, STUDENT_FNAME, STUDENT_LNAME "
+                + "FROM APP.STUDENTS WHERE STUDENT_ID = ? AND PASSWORD = ?";
 
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setInt(1, studentId);
-            stmt.setString(2, password);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    HttpSession session = request.getSession(true);
-                    session.setAttribute("studentId", rs.getInt("student_ID"));
-                    session.setAttribute("studentFname", rs.getString("student_Fname"));
-                    session.setAttribute("studentLname", rs.getString("student_Lname"));
-
-                    response.sendRedirect(request.getContextPath() + "/index.jsp");
-                } else {
-                    request.setAttribute("errorMessage", "Invalid Student ID or password.");
-                    request.getRequestDispatcher("login.jsp").forward(request, response);
+        try (Connection conn = DBConnection.getConnection()) {
+            // 1. Check librarians first so seeded admin/librarian IDs take precedence
+            try (PreparedStatement libStmt = conn.prepareStatement(librarianSql)) {
+                libStmt.setInt(1, userId);
+                libStmt.setString(2, password);
+                try (ResultSet rs = libStmt.executeQuery()) {
+                    if (rs.next()) {
+                        HttpSession existing = request.getSession(false);
+                        if (existing != null) {
+                            existing.invalidate();
+                        }
+                        HttpSession session = request.getSession(true);
+                        session.setAttribute("role", "LIBRARIAN");
+                        session.setAttribute("librarianId", rs.getInt("LIBRARIAN_ID"));
+                        session.setAttribute("librarianFname", rs.getString("LIBRARIAN_FNAME"));
+                        session.setAttribute("librarianLname", rs.getString("LIBRARIAN_LNAME"));
+                        response.sendRedirect(request.getContextPath() + "/librarianDashboard.jsp");
+                        return;
+                    }
                 }
             }
 
+            // 2. Otherwise authenticate against APP.STUDENTS
+            try (PreparedStatement stuStmt = conn.prepareStatement(studentSql)) {
+                stuStmt.setInt(1, userId);
+                stuStmt.setString(2, password);
+                try (ResultSet rs = stuStmt.executeQuery()) {
+                    if (rs.next()) {
+                        HttpSession existing = request.getSession(false);
+                        if (existing != null) {
+                            existing.invalidate();
+                        }
+                        HttpSession session = request.getSession(true);
+                        session.setAttribute("role", "STUDENT");
+                        session.setAttribute("studentId", rs.getInt("STUDENT_ID"));
+                        session.setAttribute("studentFname", rs.getString("STUDENT_FNAME"));
+                        session.setAttribute("studentLname", rs.getString("STUDENT_LNAME"));
+                        response.sendRedirect(request.getContextPath() + "/index.jsp");
+                        return;
+                    }
+                }
+            }
+
+            request.setAttribute("errorMessage", "Invalid ID or password.");
+            request.getRequestDispatcher("login.jsp").forward(request, response);
         } catch (SQLException e) {
             e.printStackTrace();
-            request.setAttribute("errorMessage", "Database error while logging in: " + e.getMessage());
+            request.setAttribute("errorMessage", "Database error while logging in.");
             request.getRequestDispatcher("login.jsp").forward(request, response);
         }
     }
