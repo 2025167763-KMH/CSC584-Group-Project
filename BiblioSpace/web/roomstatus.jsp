@@ -24,6 +24,17 @@
     response.setHeader("Pragma", "no-cache");
     response.setDateHeader("Expires", 0);
 
+    Integer loggedInStudentId = (Integer) session.getAttribute("studentId");
+    if (loggedInStudentId == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+        return;
+    }
+%>
+<%
+    response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    response.setHeader("Pragma", "no-cache");
+    response.setDateHeader("Expires", 0);
+
     String dateParam = request.getParameter("date");
     if (dateParam == null || dateParam.trim().isEmpty()) {
         dateParam = request.getParameter("bookingDate");

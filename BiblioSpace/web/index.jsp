@@ -7,7 +7,17 @@ and open the template in the editor.
 
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <jsp:include page="includes/header.jsp" />
+<%
+    response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    response.setHeader("Pragma", "no-cache");
+    response.setDateHeader("Expires", 0);
 
+    Integer loggedInStudentId = (Integer) session.getAttribute("studentId");
+    if (loggedInStudentId == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+        return;
+    }
+%>
     <!-- Hero Section -->
     <div class="tm-section tm-bg-img" id="tm-section-1" style="height: 550px; background-image: url('${pageContext.request.contextPath}/img/bg-img-1.jpg'); background-size: cover; background-position: center; display: flex; align-items: center;">
         <div class="container text-center text-white" style="background: rgba(0,0,0,0.4); padding: 40px; border-radius: 10px;">
